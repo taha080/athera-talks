@@ -91,7 +91,7 @@ Supabase provides four pieces:
 
 A voice call does not use a media server in this repo. Each browser opens a WebRTC peer connection. The offer, answer, and network candidates are rows in `call_signals`. Realtime delivers inserts on `call-signals:<user id>`. The database rejects a signal unless the two people are accepted contacts in that chat.
 
-Before a live call, the browser asks the `turn-credentials` Edge Function for ICE servers. The function checks the caller’s session, reads the secret `METERED_API_KEY`, and returns `{ iceServers }`. Keep `METERED_API_KEY` as an Edge Function secret so the client bundle never contains it. If that request fails, the app uses its built-in relay fallback. About eight seconds into a failed connect, the caller retries through the relay and the screen says it is retrying. If the call is still down after 25 seconds, it stops and asks you to check the network. **Details** on the call screen lists the connection path that was gathered. Set `VITE_TURN_URLS` to `none` to stay on STUN only. Set `VITE_TURN_URLS` with `VITE_TURN_USERNAME` and `VITE_TURN_CREDENTIAL`, or with `VITE_TURN_SECRET`, to point a build at another relay.
+Before a live call, the browser asks the `turn-credentials` Edge Function for ICE servers. The function checks the caller’s session, reads the secret `METERED_API_KEY`, and returns `{ iceServers }`. Keep `METERED_API_KEY` as an Edge Function secret so the client bundle never contains it. If that request fails, the call falls back to Google STUN only — the client ships no built-in TURN credential, so a network that needs a relay cannot connect until the function answers. About eight seconds into a failed connect, the caller retries with relay-only transport using the fetched TURN servers, and the screen says it is retrying. If the call is still down after 25 seconds, it stops and asks you to check the network. **Details** on the call screen lists the connection path that was gathered. Set `VITE_TURN_URLS` to `none` to stay on STUN only. Set `VITE_TURN_URLS` with `VITE_TURN_USERNAME` and `VITE_TURN_CREDENTIAL`, or with `VITE_TURN_SECRET`, to point a build at another relay.
 
 The client is created only when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` look real. Placeholder values from `.env.example` count as unset. A configured build stays in live mode. With no configuration, **Preview the app** stores sample conversations in `localStorage` on this browser.
 
@@ -194,7 +194,7 @@ cp .env.example .env
 
 ### Voice relay function
 
-The source is `supabase/functions/turn-credentials/index.ts`. Deploy it as `turn-credentials` with JWT verification on. Then store `METERED_API_KEY`. Until that secret exists, a signed-in call receives an error from the function and uses the built-in relay fallback.
+The source is `supabase/functions/turn-credentials/index.ts`. Deploy it as `turn-credentials` with JWT verification on. Then store `METERED_API_KEY`. Until that secret exists, a signed-in call receives an error from the function and falls back to Google STUN only — no built-in TURN credential ships in the client.
 
 ## Run locally
 
